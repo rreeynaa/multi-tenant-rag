@@ -1,0 +1,27 @@
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    volumes: ["./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro"]
+  opa:
+    image: openpolicyagent/opa:1.0.0
+    command: run --server --addr=0.0.0.0:8181 /policies
+    volumes: ["./policies:/policies:ro"]
+  qdrant:
+    image: qdrant/qdrant:v1.12.5
+    volumes: ["qdrant:/qdrant/storage"]
+  backend:
+    build: ./backend
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?set GEMINI_API_KEY in .env}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+    volumes: ["appdata:/data"]
+    depends_on: [keycloak, opa, qdrant]
+    restart: on-failure
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:8502:8501"]
+    depends_on: [backend]
+volumes:
+  qdrant:
+  appdata:
